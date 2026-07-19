@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PotholeGuard AI - Road Damage Detection & Repair Advisor</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- CSS Stylesheet -->
+  <link rel="stylesheet" href="styles.css">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-logo">
+        <div class="logo-icon"><i class="fa-solid fa-road-barrier"></i></div>
+        <div class="logo-text">
+          <h1>PotholeGuard <span>AI</span></h1>
+          <p>Real-time Road Defect Detection & Repair Advisor</p>
+        </div>
+      </div>
+      <div class="header-status">
+        <div class="status-indicator online"></div>
+        <span>AI Engine: Active</span>
+      </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <main class="app-main">
+      
+      <!-- Left Column: Controls & Configuration -->
+      <section class="panel-left">
+        <!-- API Config Card -->
+        <div class="glass-card api-config-card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-key"></i> Gemini API Configuration</h3>
+            <span class="badge badge-info">Optional</span>
+          </div>
+          <div class="card-body">
+            <p class="card-desc">Enter your Gemini API key to enable live pothole detection on any custom image. Key is saved locally in your browser.</p>
+            <div class="input-group">
+              <input type="password" id="api-key-input" placeholder="Enter Gemini API Key (AI-xxxx...)" />
+              <button id="toggle-key-btn" title="Toggle visibility"><i class="fa-solid fa-eye"></i></button>
+            </div>
+            <div class="api-status" id="api-status-text">
+              <i class="fa-solid fa-circle-dot"></i> Using simulation fallback (Ready)
+            </div>
+          </div>
+        </div>
+
+        <!-- Image Input Card -->
+        <div class="glass-card upload-card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-file-image"></i> Road Image Input</h3>
+          </div>
+          <div class="card-body">
+            <!-- Drag and Drop Zone -->
+            <div class="upload-dropzone" id="dropzone">
+              <i class="fa-solid fa-cloud-arrow-up upload-icon"></i>
+              <p class="upload-text">Drag & drop road image here</p>
+              <span>or</span>
+              <label for="file-upload" class="btn btn-primary btn-sm">
+                Browse Files
+                <input type="file" id="file-upload" accept="image/*" style="display: none;" />
+              </label>
+            </div>
+
+            <!-- Demo Selector -->
+            <div class="demo-selector">
+              <span class="section-label">Or Select a Sample Road:</span>
+              <div class="demo-buttons">
+                <button class="btn btn-secondary btn-demo active" data-demo="minor">
+                  <i class="fa-solid fa-road"></i> Minor Damage
+                </button>
+                <button class="btn btn-secondary btn-demo" data-demo="medium">
+                  <i class="fa-solid fa-triangle-exclamation"></i> Medium Damage
+                </button>
+                <button class="btn btn-secondary btn-demo" data-demo="severe">
+                  <i class="fa-solid fa-circle-radiation"></i> Severe Damage
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inventory Card -->
+        <div class="glass-card inventory-card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-list-check"></i> Pothole Inventory</h3>
+            <span class="badge badge-count" id="pothole-count">0</span>
+          </div>
+          <div class="card-body">
+            <div class="inventory-list" id="inventory-list">
+              <div class="empty-state">
+                <i class="fa-solid fa-circle-info"></i>
+                <p>No potholes detected yet. Upload an image or select a sample above.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Center/Right Column: Canvas & Reports -->
+      <section class="panel-right">
+        <!-- Canvas Viewer Card -->
+        <div class="glass-card canvas-card">
+          <div class="canvas-toolbar">
+            <div class="tool-group">
+              <button class="btn-tool active" id="tool-select" title="Select / Move Bounding Box">
+                <i class="fa-solid fa-arrow-pointer"></i> Select
+              </button>
+              <button class="btn-tool" id="tool-draw" title="Draw New Bounding Box">
+                <i class="fa-solid fa-square-plus"></i> Draw Box
+              </button>
+            </div>
+            <div class="toolbar-divider"></div>
+            <div class="tool-group">
+              <button class="btn-tool" id="btn-delete-selected" title="Delete Selected Box" disabled>
+                <i class="fa-solid fa-trash-can"></i> Delete
+              </button>
+              <button class="btn-tool" id="btn-clear-all" title="Clear All Detections">
+                <i class="fa-solid fa-rotate-left"></i> Reset
+              </button>
+            </div>
+            <div class="toolbar-divider"></div>
+            <div class="status-message" id="canvas-status">Ready for inspection</div>
+          </div>
+          <div class="canvas-container">
+            <div class="loading-overlay" id="loading-overlay">
+              <div class="spinner"></div>
+              <p id="loading-text">AI Agent detecting road anomalies...</p>
+            </div>
+            <canvas id="road-canvas"></canvas>
+          </div>
+          <div class="canvas-footer">
+            <span><i class="fa-solid fa-circle-question"></i> Double-click on canvas in "Draw" mode to place box, or drag to draw. Drag corners to resize.</span>
+          </div>
+        </div>
+
+        <!-- Metrics & Reporting Row -->
+        <div class="report-grid">
+          <!-- Severity Dashboard Card -->
+          <div class="glass-card metrics-card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-chart-simple"></i> Severity Dashboard</h3>
+            </div>
+            <div class="card-body">
+              <div class="gauge-container">
+                <div class="gauge-radial">
+                  <svg viewBox="0 0 100 100">
+                    <circle class="gauge-bg" cx="50" cy="50" r="40"></circle>
+                    <circle class="gauge-fill" id="damage-gauge" cx="50" cy="50" r="40" style="stroke-dasharray: 251.2; stroke-dashoffset: 251.2;"></circle>
+                  </svg>
+                  <div class="gauge-text">
+                    <span class="value" id="damage-score">0</span>
+                    <span class="label">Damage Index</span>
+                  </div>
+                </div>
+                <div class="gauge-legend">
+                  <div class="legend-status" id="damage-status">Excellent</div>
+                  <p class="legend-desc" id="damage-desc">The road surface shows minimal or no pothole damage. Safe for transit.</p>
+                </div>
+              </div>
+
+              <div class="severity-bars">
+                <div class="severity-bar-item">
+                  <div class="bar-info">
+                    <span class="label"><i class="fa-solid fa-circle text-success"></i> Small Pothole (&lt; 30cm)</span>
+                    <span class="value" id="count-small">0</span>
+                  </div>
+                  <div class="progress-bar-bg">
+                    <div class="progress-bar-fill bg-success" id="bar-small" style="width: 0%;"></div>
+                  </div>
+                </div>
+                <div class="severity-bar-item">
+                  <div class="bar-info">
+                    <span class="label"><i class="fa-solid fa-circle text-warning"></i> Medium Pothole (30-60cm)</span>
+                    <span class="value" id="count-medium">0</span>
+                  </div>
+                  <div class="progress-bar-bg">
+                    <div class="progress-bar-fill bg-warning" id="bar-medium" style="width: 0%;"></div>
+                  </div>
+                </div>
+                <div class="severity-bar-item">
+                  <div class="bar-info">
+                    <span class="label"><i class="fa-solid fa-circle text-danger"></i> Large Pothole (&gt; 60cm)</span>
+                    <span class="value" id="count-large">0</span>
+                  </div>
+                  <div class="progress-bar-bg">
+                    <div class="progress-bar-fill bg-danger" id="bar-large" style="width: 0%;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Detailed Repair Advisor Card -->
+          <div class="glass-card advisor-card">
+            <div class="card-header tabs-header">
+              <button class="tab-btn active" data-tab="summary"><i class="fa-solid fa-clipboard-list"></i> Summary</button>
+              <button class="tab-btn" data-tab="repair"><i class="fa-solid fa-screwdriver-wrench"></i> Repair Guide</button>
+              <button class="tab-btn" data-tab="costs"><i class="fa-solid fa-calculator"></i> Cost &amp; Materials</button>
+            </div>
+            
+            <div class="card-body tab-content-container">
+              <!-- Tab: Summary -->
+              <div class="tab-pane active" id="tab-summary">
+                <div class="advisor-summary-content">
+                  <h4 class="advisor-subtitle">AI Analysis Assessment</h4>
+                  <div class="alert-box" id="analysis-alert">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span>No road damage detected. Upload an image to analyze.</span>
+                  </div>
+                  <p id="analysis-summary-text">Waiting for road inspection data. Once potholes are identified, the AI will provide a breakdown of the structural integrity, deterioration risks, and prioritize critical repair sites.</p>
+                  
+                  <div class="quick-stats-row">
+                    <div class="quick-stat">
+                      <span class="stat-lbl">Primary Deterioration Risk</span>
+                      <span class="stat-val" id="stat-risk">None</span>
+                    </div>
+                    <div class="quick-stat">
+                      <span class="stat-lbl">Transit Safety Level</span>
+                      <span class="stat-val text-success" id="stat-safety">Safe</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tab: Repair Guide -->
+              <div class="tab-pane" id="tab-repair">
+                <div class="repair-guide-content">
+                  <h4 class="advisor-subtitle" id="repair-method-title">Recommended Repair Strategy</h4>
+                  <p id="repair-method-desc">Select a pothole or detect defects to generate a step-by-step repair instruction manual.</p>
+                  
+                  <ul class="step-list" id="repair-steps-list">
+                    <li class="empty-steps-item">No active repair steps. Please run detection.</li>
+                  </ul>
+                </div>
+              </div>
+
+              <!-- Tab: Cost & Materials -->
+              <div class="tab-pane" id="tab-costs">
+                <div class="costs-content">
+                  <h4 class="advisor-subtitle">Material Requirements &amp; Cost Sheet</h4>
+                  <div class="table-container">
+                    <table class="cost-table">
+                      <thead>
+                        <tr>
+                          <th>Item Description</th>
+                          <th>Qty Required</th>
+                          <th>Est. Cost</th>
+                        </tr>
+                      </thead>
+                      <tbody id="cost-table-body">
+                        <tr>
+                          <td colspan="3" class="text-center text-muted">No repair costs computed yet.</td>
+                        </tr>
+                      </tbody>
+                      <tfoot>
+                        <tr>
+                          <td colspan="2">Estimated Total Repair Cost:</td>
+                          <td id="total-cost-val">₹0.00</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                  <p class="calculator-notice"><i class="fa-solid fa-circle-info"></i> Calculations are estimates based on standard cold-patch asphalt density (2.2 tons/m³) and regional pricing averages. Costing is AI estimated.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="card-footer card-actions" style="display: flex; gap: 0.75rem;">
+              <button class="btn btn-accent" id="btn-download-report" style="flex: 1;" disabled>
+                <i class="fa-solid fa-file-arrow-down"></i> Download PDF
+              </button>
+              <button class="btn btn-secondary" id="btn-share-report" style="flex: 1;" disabled>
+                <i class="fa-solid fa-share-nodes"></i> Share Report
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Hidden Printable Report Layout -->
+    <div id="printable-report" class="print-only">
+      <div class="print-header">
+        <h2>PotholeGuard AI Road Inspection Report</h2>
+        <p id="print-date">Date: 2026-07-19</p>
+      </div>
+      <div class="print-content">
+        <!-- Filled dynamically before printing -->
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <p>&copy; 2026 PotholeGuard AI. Powered by Gemini Multimodal Models &amp; Client-side Canvas Engineering.</p>
+    </footer>
+  </div>
+
+  <!-- JS Logic -->
+  <script src="app.js"></script>
+</body>
+</html>
